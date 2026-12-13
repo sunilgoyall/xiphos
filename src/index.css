@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --xiphos-bg: #F3EFE4;
+    --xiphos-surface: #FAF8F1;
+    --xiphos-card: #FFFFFF;
+    --xiphos-border: #DDD2B6;
+    --xiphos-border-strong: #C9B78C;
+    --xiphos-ink: #1B1711;
+    --xiphos-muted: #5C5344;
+    --xiphos-gold: #B8860B;
+    --xiphos-gold-hover: #996E00;
+    --xiphos-gold-text: #785300;
+    --xiphos-gold-bright: #D69E14;
+    --xiphos-gold-soft: #F1E4BE;
+    --xiphos-fortress: #1B1610;
+    --xiphos-emerald: #15803D;
+    --xiphos-amber: #B45309;
+    --xiphos-crimson: #B91C1C;
+  }
+
+  * {
+    border-color: var(--xiphos-border);
+  }
+
+  body {
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--xiphos-bg);
+    color: var(--xiphos-ink);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+}
+
+/* Tactile Off-White Cards with Burnished Dark-Yellow Accents */
+.xiphos-surface {
+  background-color: var(--xiphos-card);
+  border: 1px solid var(--xiphos-border);
+  box-shadow: 0 1px 2px rgba(27, 23, 17, 0.04), 0 4px 14px rgba(154, 110, 0, 0.05);
+}
+
+.xiphos-surface-hover {
+  transition: border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.xiphos-surface-hover:hover {
+  border-color: rgba(184, 134, 11, 0.65);
+  box-shadow: 0 6px 20px rgba(154, 110, 0, 0.12);
+}
+
+/* Deep Bronze-Obsidian Tactical Fortress Backdrop */
+.xiphos-fortress-panel {
+  background: radial-gradient(circle at 50% 48%, #2A2215 0%, #1B1610 68%, #14100B 100%);
+  border: 1px solid rgba(184, 134, 11, 0.45);
+  box-shadow: 0 10px 30px rgba(27, 23, 17, 0.16), inset 0 1px 0 rgba(214, 158, 20, 0.22);
+}
+
+/* Subtle Architectural Off-White & Dark-Yellow Grid Texture */
+.xiphos-grid-bg {
+  background-image:
+    linear-gradient(rgba(184, 134, 11, 0.065) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(184, 134, 11, 0.065) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Accessible Focus Ring */
+:focus-visible {
+  outline: 2px solid #996E00;
+  outline-offset: 2px;
+}
+
+/* Respect user reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Custom Dark-Yellow & Off-White Scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #EFE9D8;
+}
+::-webkit-scrollbar-thumb {
+  background: #C9B582;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #996E00;
+}

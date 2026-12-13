@@ -1,0 +1,171 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Authenticated XIPHOS operator profile with RBAC role and PII isolation.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["Administrator", "Security Analyst", "Viewer"] },
+        "department": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "Admin Record",
+      "description": "Trusted administrator lookup document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 254 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "ThreatEvent": {
+      "title": "Threat Event",
+      "description": "Detected cybersecurity threat event stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "category": { "type": "string", "enum": ["Network Intrusion", "Malware", "Phishing", "Unauthorized Access", "Ransomware", "Data Exfiltration", "Behavioral Anomaly", "Vulnerability"] },
+        "severity": { "type": "string", "enum": ["Critical", "High", "Medium", "Low"] },
+        "dataState": { "type": "string", "enum": ["LIVE", "ANALYZED", "DEMO"] },
+        "sourceIp": { "type": "string", "maxLength": 64 },
+        "targetAsset": { "type": "string", "maxLength": 128 },
+        "region": { "type": "string", "maxLength": 64 },
+        "countryCode": { "type": "string", "maxLength": 8 },
+        "confidence": { "type": "number" },
+        "status": { "type": "string", "enum": ["Active", "Blocked", "Investigating", "Mitigated", "False Positive"] },
+        "mlModel": { "type": "string", "maxLength": 80 },
+        "evidenceSummary": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "category", "severity", "dataState", "sourceIp", "targetAsset", "confidence", "status", "createdAt", "updatedAt"]
+    },
+    "SecurityIncident": {
+      "title": "Security Incident",
+      "description": "Managed incident response record with lifecycle status and notes.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "severity": { "type": "string", "enum": ["Critical", "High", "Medium", "Low"] },
+        "priority": { "type": "string", "enum": ["P1", "P2", "P3", "P4"] },
+        "status": { "type": "string", "enum": ["New", "Investigating", "Confirmed", "Mitigating", "Resolved", "False Positive"] },
+        "assignee": { "type": "string", "maxLength": 120 },
+        "sourceThreatId": { "type": "string", "maxLength": 128 },
+        "dataState": { "type": "string", "enum": ["LIVE", "ANALYZED", "DEMO"] },
+        "notes": { "type": "array" },
+        "recommendedActions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "description", "severity", "priority", "status", "assignee", "dataState", "createdAt", "updatedAt"]
+    },
+    "AuthorizedAsset": {
+      "title": "Authorized Asset",
+      "description": "Organization infrastructure asset registered for authorized monitoring.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "assetType": { "type": "string", "enum": ["Server", "Computer", "Application", "Network Device", "Domain"] },
+        "ipOrHost": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "osOrStack": { "type": "string", "maxLength": 120 },
+        "criticality": { "type": "string", "enum": ["Critical", "High", "Medium", "Low"] },
+        "authorized": { "type": "boolean" },
+        "openVulnerabilities": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "assetType", "ipOrHost", "criticality", "authorized", "createdAt", "updatedAt"]
+    },
+    "AlertNotification": {
+      "title": "Alert Notification",
+      "description": "Security alert notification delivered to operator.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "severity": { "type": "string", "enum": ["Critical", "High", "Medium", "Low"] },
+        "category": { "type": "string", "maxLength": 64 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "message", "severity", "category", "read", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Immutable audit record of operator and administrative actions.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "maxLength": 254 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "target": { "type": "string", "maxLength": 160 },
+        "outcome": { "type": "string", "enum": ["Success", "Denied", "Warning"] },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "actorEmail", "action", "target", "outcome", "createdAt"]
+    },
+    "PlatformSettings": {
+      "title": "Platform Settings",
+      "description": "Per-tenant XIPHOS configuration and alert preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organizationName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "anomalyThreshold": { "type": "number" },
+        "retentionDays": { "type": "number" },
+        "emailAlertsEnabled": { "type": "boolean" },
+        "alertEmail": { "type": "string", "maxLength": 254 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "organizationName", "anomalyThreshold", "retentionDays", "emailAlertsEnabled", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private operator profile and RBAC role assignment."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted administrator lookup collection."
+    },
+    "/threats/{threatId}": {
+      "schema": { "$ref": "#/entities/ThreatEvent" },
+      "description": "Detected threat records scoped by ownerId."
+    },
+    "/incidents/{incidentId}": {
+      "schema": { "$ref": "#/entities/SecurityIncident" },
+      "description": "Incident response cases scoped by ownerId."
+    },
+    "/assets/{assetId}": {
+      "schema": { "$ref": "#/entities/AuthorizedAsset" },
+      "description": "Authorized monitored infrastructure assets scoped by ownerId."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AlertNotification" },
+      "description": "Security notifications scoped by ownerId."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only security audit trail scoped by ownerId."
+    },
+    "/settings/{userId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Operator platform settings keyed by userId."
+    }
+  }
+}

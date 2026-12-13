@@ -1,0 +1,8 @@
+{
+  "name": "XIPHOS — AI Cybersecurity Threat Detection & Intelligence Platform",
+  "description": "Intelligence Against Digital Threats. Enterprise-grade AI cybersecurity command center featuring real-time threat monitoring, ML anomaly detection, network analysis, malware static inspection, phishing detection, vulnerability scanning, incident response, and automated reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
