@@ -1,13 +1,11 @@
 import { initializeApp, getApp, getApps } from 'firebase/app';
 import {
+  browserLocalPersistence,
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
+  setPersistence,
   signInWithPopup,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  sendPasswordResetEmail,
-  updateProfile,
   signOut,
   type User,
 } from 'firebase/auth';
@@ -19,29 +17,38 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 
+// Persist authenticated sessions cleanly across reloads when storage is available
+if (typeof window !== 'undefined') {
+  setPersistence(auth, browserLocalPersistence).catch(() => {
+    // Fallback to Firebase Auth default persistence in restricted iframe environments
+  });
+}
+
+// Web OAuth Gmail scopes requested ONLY when explicitly connecting Gmail Security
 export const GMAIL_SCOPES = [
   'https://mail.google.com/',
-  'https://www.googleapis.com/auth/gmail.addons.current.action.compose',
-  'https://www.googleapis.com/auth/gmail.addons.current.message.action',
-  'https://www.googleapis.com/auth/gmail.addons.current.message.metadata',
-  'https://www.googleapis.com/auth/gmail.addons.current.message.readonly',
-  'https://www.googleapis.com/auth/gmail.compose',
-  'https://www.googleapis.com/auth/gmail.insert',
-  'https://www.googleapis.com/auth/gmail.labels',
-  'https://www.googleapis.com/auth/gmail.metadata',
-  'https://www.googleapis.com/auth/gmail.modify',
   'https://www.googleapis.com/auth/gmail.readonly',
+  'https://www.googleapis.com/auth/gmail.modify',
+  'https://www.googleapis.com/auth/gmail.compose',
   'https://www.googleapis.com/auth/gmail.send',
+  'https://www.googleapis.com/auth/gmail.labels',
   'https://www.googleapis.com/auth/gmail.settings.basic',
-  'https://www.googleapis.com/auth/gmail.settings.sharing',
 ] as const;
 
-export const googleProvider = new GoogleAuthProvider();
+// Clean Google Sign-In provider (basic identity only — never requests restricted Gmail scopes at login)
+export const authGoogleProvider = new GoogleAuthProvider();
+authGoogleProvider.setCustomParameters({
+  prompt: 'select_account',
+});
+
+// Dedicated Gmail OAuth provider used ONLY inside the Gmail Security module
+export const gmailGoogleProvider = new GoogleAuthProvider();
 for (const scope of GMAIL_SCOPES) {
-  googleProvider.addScope(scope);
+  gmailGoogleProvider.addScope(scope);
 }
-googleProvider.setCustomParameters({
+gmailGoogleProvider.setCustomParameters({
   include_granted_scopes: 'true',
+  prompt: 'consent',
 });
 
 // In-memory only OAuth access token cache (never stored in localStorage or sessionStorage)
@@ -79,32 +86,38 @@ if (typeof window !== 'undefined') {
   });
 }
 
+/**
+ * Standard Firebase Google Sign-In for XIPHOS operator login.
+ * Requests standard OpenID profile/email only so OAuth consent never blocks login.
+ */
 export const signInWithGoogle = async (): Promise<{
   user: User;
-  accessToken: string | null;
 }> => {
   isGoogleSigningIn = true;
   try {
-    const result = await signInWithPopup(auth, googleProvider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    const accessToken = credential?.accessToken ?? null;
-    setCachedGoogleAccessToken(accessToken);
-    return { user: result.user, accessToken };
+    const result = await signInWithPopup(auth, authGoogleProvider);
+    return { user: result.user };
   } finally {
     isGoogleSigningIn = false;
   }
 };
 
+/**
+ * Explicit Gmail Security OAuth connection.
+ * Requests Gmail API scopes only when the operator clicks "Connect Gmail".
+ */
 export const connectGmailWithGoogle = async (): Promise<{
   user: User;
   accessToken: string;
 }> => {
   isGoogleSigningIn = true;
   try {
-    const result = await signInWithPopup(auth, googleProvider);
+    const result = await signInWithPopup(auth, gmailGoogleProvider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
-      throw new Error('Google sign-in completed, but no Gmail access token was returned. Please grant Gmail permissions and try again.');
+      throw new Error(
+        'Google sign-in completed, but no Gmail access token was returned. Please grant Gmail permissions and try again.'
+      );
     }
     setCachedGoogleAccessToken(credential.accessToken);
     return { user: result.user, accessToken: credential.accessToken };
@@ -112,19 +125,6 @@ export const connectGmailWithGoogle = async (): Promise<{
     isGoogleSigningIn = false;
   }
 };
-
-export const signInWithEmail = (email: string, password: string) =>
-  signInWithEmailAndPassword(auth, email, password);
-
-export const registerWithEmail = async (email: string, password: string, displayName: string) => {
-  const cred = await createUserWithEmailAndPassword(auth, email, password);
-  if (displayName.trim()) {
-    await updateProfile(cred.user, { displayName: displayName.trim() });
-  }
-  return cred;
-};
-
-export const recoverPassword = (email: string) => sendPasswordResetEmail(auth, email);
 
 export const logOut = async () => {
   setCachedGoogleAccessToken(null);

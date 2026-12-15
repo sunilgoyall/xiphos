@@ -15,6 +15,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { auth, db, logOut } from '../lib/firebase';
+import { buildSafeUserProfilePayload } from '../lib/authHelpers';
 import { handleFirestoreError, OperationType } from '../lib/firestoreErrors';
 import { calculateSecurityHealthScore } from '../engine/mlEngine';
 import {
@@ -56,7 +57,6 @@ import type {
   WebhookProvider,
 } from '../types/xiphos';
 
-const BOOTSTRAP_ADMIN_EMAIL = 'sunilgoyal8769@gmail.com';
 const WEBHOOKS_STORAGE_KEY = 'xiphos_webhooks_v1';
 const WEBHOOK_LOGS_STORAGE_KEY = 'xiphos_webhook_logs_v1';
 const PLAYBOOKS_STORAGE_KEY = 'xiphos_playbooks_v1';
@@ -187,6 +187,7 @@ export const XiphosProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [managedUsers, setManagedUsers] = useState<UserProfile[]>([]);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const isDemoSessionRef = useRef(false);
   const threatsRef = useRef<ThreatEvent[]>(threats);
   const incidentsRef = useRef<SecurityIncident[]>(incidents);
   const assetsRef = useRef<AuthorizedAsset[]>(assets);
@@ -347,6 +348,7 @@ export const XiphosProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         department: 'Threat Defense',
         isDemo: true,
       };
+      isDemoSessionRef.current = true;
       setUser(demoUser);
       setManagedUsers([demoUser]);
       setAuthReady(true);
@@ -528,62 +530,104 @@ export const XiphosProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
       }
     } catch (err) {
-      handleFirestoreError(err, OperationType.LIST, 'threats');
+      console.warn('Firestore workspace hydration notice:', err);
     }
   }, []);
 
   // Subscribe to Firebase Auth state
   useEffect(() => {
+    let active = true;
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      if (!active) return;
+
       if (!fbUser) {
+        // Clear any real Firebase session cleanly if user signed out; preserve explicit local demo session
+        if (!isDemoSessionRef.current) {
+          setUser(null);
+          setManagedUsers([]);
+          setThreats([]);
+          setIncidents([]);
+          setAssets([]);
+          setVulnerabilities([]);
+          setNetworkFlows([]);
+          setMalwareReports([]);
+          setPhishingReports([]);
+          setNotifications([]);
+          setAuditLogs([]);
+          setSettings(DEFAULT_SETTINGS);
+        }
         setAuthReady(true);
         return;
       }
-      const email = fbUser.email ?? 'operator@xiphos.local';
-      const isBootstrapAdmin = email.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL && fbUser.emailVerified;
-      const defaultRole: UserRole = isBootstrapAdmin ? 'Administrator' : 'Security Analyst';
 
-      let resolvedRole: UserRole = defaultRole;
-      let displayName = fbUser.displayName || email.split('@')[0];
+      isDemoSessionRef.current = false;
+      const safe = buildSafeUserProfilePayload({
+        uid: fbUser.uid,
+        email: fbUser.email,
+        displayName: fbUser.displayName,
+        emailVerified: fbUser.emailVerified,
+      });
+
+      const initialProfile: UserProfile = {
+        uid: safe.uid,
+        email: safe.email,
+        displayName: safe.displayName,
+        role: safe.role,
+        department: safe.department,
+        isDemo: false,
+      };
+
+      // Transition operator into the workspace immediately so slow/offline Firestore never freezes login
+      setUser(initialProfile);
+      setManagedUsers([initialProfile]);
+      setAuthReady(true);
+
+      let resolvedRole: UserRole = safe.role;
+      let resolvedName = safe.displayName;
+      let resolvedDept = safe.department;
 
       try {
-        const userRef = doc(db, 'users', fbUser.uid);
+        const userRef = doc(db, 'users', safe.uid);
         const snap = await getDoc(userRef);
+        if (!active) return;
         if (snap.exists()) {
           const data = snap.data();
-          resolvedRole = (data.role as UserRole) || defaultRole;
-          displayName = data.displayName || displayName;
-        } else {
-          const assignedRole: UserRole = isBootstrapAdmin ? 'Administrator' : 'Viewer';
+          resolvedRole = (data.role as UserRole) || safe.role;
+          resolvedName = (typeof data.displayName === 'string' && data.displayName.trim()) || safe.displayName;
+          resolvedDept = (typeof data.department === 'string' && data.department.trim()) || safe.department;
+        } else if (fbUser.emailVerified) {
           await setDoc(userRef, {
-            uid: fbUser.uid,
-            email,
-            displayName: displayName.slice(0, 100),
-            role: assignedRole,
-            department: 'Security Operations',
+            uid: safe.uid,
+            email: safe.email,
+            displayName: safe.displayName,
+            role: safe.role,
+            department: safe.department,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
-          resolvedRole = assignedRole;
         }
       } catch (err) {
         console.warn('Profile sync note:', err);
       }
 
-      const profile: UserProfile = {
-        uid: fbUser.uid,
-        email,
-        displayName,
+      if (!active) return;
+      const syncedProfile: UserProfile = {
+        uid: safe.uid,
+        email: safe.email,
+        displayName: resolvedName,
         role: resolvedRole,
-        department: 'Security Operations',
+        department: resolvedDept,
         isDemo: false,
       };
-      setUser(profile);
-      setManagedUsers([profile]);
-      setAuthReady(true);
-      await hydrateFromFirestore(fbUser.uid, email, resolvedRole).catch(() => {});
+      setUser(syncedProfile);
+      setManagedUsers((prev) => (prev.length <= 1 ? [syncedProfile] : prev));
+
+      await hydrateFromFirestore(safe.uid, safe.email, resolvedRole);
     });
-    return unsub;
+    return () => {
+      active = false;
+      unsub();
+    };
   }, [hydrateFromFirestore]);
 
   // Real-time WebSocket connection to /ws
@@ -691,6 +735,7 @@ export const XiphosProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       department: 'Security Operations',
       isDemo: true,
     };
+    isDemoSessionRef.current = true;
     setUser(demoUser);
     setManagedUsers([demoUser]);
     setThreats([]);
@@ -714,8 +759,9 @@ export const XiphosProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const signOutSession = useCallback(async () => {
-    if (user && !user.isDemo) {
-      await logOut();
+    isDemoSessionRef.current = false;
+    if (auth.currentUser || (user && !user.isDemo)) {
+      await logOut().catch(() => {});
     }
     setUser(null);
     setManagedUsers([]);
